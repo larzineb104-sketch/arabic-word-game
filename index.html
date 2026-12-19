@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لعبة الكلمات العربية</title>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3ecdc;--ink:#1d2b3a;--muted:#5d6b78;--key:#fffaf0;--line:#c9bda3;--good:#2f7d5b;--bad:#b3402e;--accent:#1f4e6b}
+@media (prefers-color-scheme:dark){:root{--bg:#14202b;--ink:#f1e9d6;--muted:#9fb0bd;--key:#1e2f3d;--line:#3a5062;--good:#5fc79a;--bad:#ef7b67;--accent:#7fb7d6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:20px 14px}
+main{width:100%;max-width:560px;text-align:center}
+h1{font-family:'Aref Ruqaa',serif;font-size:2.6rem;margin:0 0 4px;color:var(--accent)}
+.sub{color:var(--muted);margin:0 0 18px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-weight:600}
+select,button{font-family:inherit;font-size:1rem}
+select{background:var(--key);color:var(--ink);border:1.5px solid var(--line);border-radius:8px;padding:6px 10px}
+svg{width:190px;height:210px;stroke:var(--ink);stroke-width:4;fill:none;stroke-linecap:round}
+svg .part{display:none}
+svg .part.on{display:inline}
+.hint{color:var(--muted);margin:4px 0 14px}
+.word{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 18px;direction:rtl}
+.slot{width:44px;height:56px;border-bottom:4px solid var(--ink);font-size:2rem;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px}
+.slot.miss{color:var(--bad)}
+.kb{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.kb button{padding:10px 0;border-radius:8px;border:1.5px solid var(--line);background:var(--key);color:var(--ink);font-weight:700;font-size:1.15rem;cursor:pointer}
+.kb button:focus-visible,.again:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.kb button.ok{background:var(--good);border-color:var(--good);color:#fff}
+.kb button.no{background:var(--bad);border-color:var(--bad);color:#fff}
+.kb button:disabled{cursor:default;opacity:.85}
+.msg{min-height:2.2em;margin:16px 0 6px;font-weight:700;font-size:1.2rem}
+.again{background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:10px 26px;font-weight:700;cursor:pointer}
+footer{margin-top:22px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>لعبة الكلمات</h1>
+  <p class="sub">خمّن الكلمة قبل أن يكتمل الرسم</p>
+  <div class="bar">
+    <label>الفئة: <select id="cat"></select></label>
+    <span>الأخطاء: <span id="wrong">0</span> / 6</span>
+    <span>الفوز: <span id="wins">0</span></span>
+  </div>
+  <svg viewBox="0 0 190 210" aria-label="رسم المشنقة">
+    <path d="M20 200H110M45 200V20H135V45"/>
+    <circle class="part" cx="135" cy="62" r="17"/>
+    <path class="part" d="M135 79V135"/>
+    <path class="part" d="M135 90L112 115"/>
+    <path class="part" d="M135 90L158 115"/>
+    <path class="part" d="M135 135L115 170"/>
+    <path class="part" d="M135 135L155 170"/>
+  </svg>
+  <p class="hint" id="hint"></p>
+  <div class="word" id="word" aria-live="polite"></div>
+  <div class="kb" id="kb"></div>
+  <div class="msg" id="msg" role="status"></div>
+  <button class="again" id="again" hidden>كلمة جديدة</button>
+  <footer>مشروع مفتوح المصدر. يمكنك إضافة كلماتك في ملف index.html</footer>
+</main>
+<script>
+// أضف فئات وكلمات جديدة هنا
+const WORDS = {
+  "حيوانات": ["أسد","زرافة","فيل","نمر","غزال","دلفين","سلحفاة","عصفور","حصان","ثعلب","أرنب","جمل"],
+  "فواكه وخضار": ["تفاح","برتقال","موز","عنب","بطيخ","رمان","طماطم","جزر","بصل","خيار","مشمش","تين"],
+  "مدن عربية": ["الجزائر","القاهرة","بغداد","دمشق","مراكش","تونس","عمان","الرياض","بيروت","وهران","الرباط","الدوحة"],
+  "أشياء": ["مفتاح","كتاب","نافذة","ساعة","حاسوب","مدرسة","سيارة","مظلة","قلم","كرسي","هاتف","مرآة"]
+};
+const LETTERS = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي".split("");
+const norm = c => ({"أ":"ا","إ":"ا","آ":"ا","ة":"ه","ى":"ي"}[c] || c);
+const $ = id => document.getElementById(id);
+let word, guessed, wrong, over, wins = 0;
+const parts = document.querySelectorAll("svg .part");
+
+for (const c of Object.keys(WORDS)) $("cat").add(new Option(c, c));
+$("cat").onchange = newGame;
+$("again").onclick = newGame;
+document.addEventListener("keydown", e => {
+  if (e.key.length === 1 && LETTERS.includes(norm(e.key))) guess(norm(e.key));
+});
+
+function newGame(){
+  const list = WORDS[$("cat").value];
+  word = list[Math.floor(Math.random() * list.length)];
+  guessed = new Set(); wrong = 0; over = false;
+  $("hint").textContent = "عدد الحروف: " + word.length;
+  $("msg").textContent = ""; $("msg").style.color = "";
+  $("again").hidden = true;
+  $("kb").innerHTML = "";
+  LETTERS.forEach(l => {
+    const b = document.createElement("button");
+    b.textContent = l; b.dataset.l = l;
+    b.onclick = () => guess(l);
+    $("kb").appendChild(b);
+  });
+  render();
+}
+
+function guess(l){
+  if (over || guessed.has(l)) return;
+  guessed.add(l);
+  const hit = [...word].some(c => norm(c) === l);
+  if (!hit) wrong++;
+  const btn = document.querySelector(`[data-l="${l}"]`);
+  btn.className = hit ? "ok" : "no"; btn.disabled = true;
+  render();
+  const won = [...word].every(c => guessed.has(norm(c)));
+  if (won){ over = true; wins++; end("أحسنت! الكلمة هي: " + word, "var(--good)"); }
+  else if (wrong >= 6){ over = true; end("انتهت المحاولات. الكلمة: " + word, "var(--bad)"); }
+}
+
+function end(text, color){
+  $("msg").textContent = text; $("msg").style.color = color;
+  $("again").hidden = false; $("again").focus();
+  document.querySelectorAll("#kb button").forEach(b => b.disabled = true);
+  render(true);
+}
+
+function render(reveal){
+  $("wrong").textContent = wrong;
+  $("wins").textContent = wins;
+  parts.forEach((p, i) => p.classList.toggle("on", i < wrong));
+  $("word").innerHTML = [...word].map(c => {
+    const shown = guessed.has(norm(c));
+    const miss = reveal && !shown;
+    return `<span class="slot${miss ? " miss" : ""}">${shown || miss ? c : ""}</span>`;
+  }).join("");
+}
+newGame();
+</script>
+</body>
+</html>
