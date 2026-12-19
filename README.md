@@ -20,11 +20,10 @@
     "فئة جديدة": ["كلمة1", "كلمة2"]
 
 ## خطط قادمة
-- [ ] مستويات صعوبة
-- [ ] مؤقت ونظام نقاط
+- [x] مستويات صعوبة
+- [x] مؤقت ونظام نقاط
 - [ ] المزيد من الفئات
 - [ ] لعبة بين لاعبين
-
 ## English
 A browser-based Arabic hangman game built with plain HTML, CSS and JavaScript.
 Contributions of new words and categories are welcome. Open an issue or a pull request.
